@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoFap Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+```
+<script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function NoFapTracker() {
+      const [completedDays, setCompletedDays] = useState(() => {
+        const saved = localStorage.getItem('nofap-completed');
+        return saved ? JSON.parse(saved) : {};
+      });
+
+      const [currentMonth, setCurrentMonth] = useState(new Date());
+      
+      const [notificationEnabled, setNotificationEnabled] = useState(() => {
+        const saved = localStorage.getItem('nofap-notification');
+        return saved === 'true';
+      });
+
+      const [notificationTime, setNotificationTime] = useState(() => {
+        const saved = localStorage.getItem('nofap-notification-time');
+        return saved || '20:00';
+      });
+
+      const [showSettings, setShowSettings] = useState(false);
+
+      useEffect(() => {
+        localStorage.setItem('nofap-completed', JSON.stringify(completedDays));
+      }, [completedDays]);
+
+      useEffect(() => {
+        localStorage.setItem('nofap-notification', notificationEnabled);
+        localStorage.setItem('nofap-notification-time', notificationTime);
+      }, [notificationEnabled, notificationTime]);
+
+      const requestNotificationPermission = async () => {
+        if ('Notification' in window) {
+          const permission = await Notification.requestPermission();
+          if (permission === 'granted') {
+            setNotificationEnabled(true);
+            scheduleNotification();
+          }
+        }
+      };
+
+      const scheduleNotification = () => {
+        if (!notificationEnabled || !('Notification' in window)) return;
+
+        const [hours, minutes] = notificationTime.split(':').map(Number);
+        const now = new Date();
+        const scheduledTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0);
+        
+        if (scheduledTime <= now) {
+          scheduledTime.setDate(scheduledTime.getDate() + 1);
+        }
+
+        const timeUntilNotification = scheduledTime - now;
+
+        setTimeout(() => {
+          const today = new Date();
+          const dateKey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+          
+          if (!completedDays[dateKey]) {
+            new Notification('NoFap Tracker', {
+              body: 'Đừng quên đánh dấu ngày hôm nay nhé! 💪',
+              icon: '✓',
+              badge: '✓'
+            });
+          }
+          
+          scheduleNotification();
+        }, timeUntilNotification);
+      };
+
+      useEffect(() => {
+        if (notificationEnabled) {
+          scheduleNotification();
+        }
+      }, [notificationEnabled, notificationTime]);
+
+      const toggleNotification = () => {
+        if (!notificationEnabled) {
+          requestNotificationPermission();
+        } else {
+          setNotificationEnabled(false);
+        }
+      };
+
+      const getDaysInMonth = (date) => {
+        const year = date.getFullYear();
+        const month = date.getMonth();
+        const days = new Date(year, month + 1, 0).getDate();
+        const firstDay = new Date(year, month, 1).getDay();
+        return { days, firstDay };
+      };
+
+      const toggleDay = (day) => {
+        const dateKey = `${currentMonth.getFullYear()}-${currentMonth.getMonth() + 1}-${day}`;
+        setCompletedDays(prev => ({
+          ...prev,
+          [dateKey]: !prev[dateKey]
+        }));
+      };
+
+      const isDayCompleted = (day) => {
+        const dateKey = `${currentMonth.getFullYear()}-${currentMonth.getMonth() + 1}-${day}`;
+        return completedDays[dateKey] || false;
+      };
+
+      const changeMonth = (offset) => {
+        setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + offset, 1));
+      };
+
+      const { days, firstDay } = getDaysInMonth(currentMonth);
+      const monthName = currentMonth.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' });
+
+      const emptyDays = Array(firstDay).fill(null);
+      const monthDays = Array.from({ length: days }, (_, i) => i + 1);
+
+      const today = new Date();
+      const isCurrentMonth = currentMonth.getMonth() === today.getMonth() && 
+                             currentMonth.getFullYear() === today.getFullYear();
+
+      const completedCount = monthDays.filter(day => isDayCompleted(day)).length;
+
+      const BellIcon = ({ className }) => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+        </svg>
+      );
+
+      const BellOffIcon = ({ className }) => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M6.3 6.3a4.67 4.67 0 0 0 0 6.58l4.3 4.3"></path>
+          <path d="M13.7 13.7a4.67 4.67 0 0 0 6.58 0"></path>
+          <path d="M9 21c0-2.5 2-2.5 2-5"></path>
+          <path d="M15 21c0-2.5-2-2.5-2-5"></path>
+          <line x1="2" y1="2" x2="22" y2="22"></line>
+        </svg>
+      );
+
+      const CheckIcon = () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      );
+
+      return (
+        <div className="min-h-screen bg-gray-50 p-4">
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-white rounded-lg shadow-sm p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h1 className="text-2xl font-bold text-gray-800">
+                  NoFap Tracker
+                </h1>
+                <button
+                  onClick={() => setShowSettings(!showSettings)}
+                  className="p-2 rounded hover:bg-gray-100"
+                >
+                  {notificationEnabled ? <BellIcon className="text-blue-500" /> : <BellOffIcon className="text-gray-400" />}
+                </button>
+              </div>
+
+              {showSettings && (
+                <div className="mb-6 p-4 bg-gray-50 rounded">
+                  <h3 className="font-semibold mb-3 text-gray-700">Cài đặt nhắc nhở</h3>
+                  <div className="flex items-center gap-4 mb-3">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={notificationEnabled}
+                        onChange={toggleNotification}
+                        className="w-4 h-4"
+                      />
+                      <span className="text-sm">Bật thông báo hàng ngày</span>
+                    </label>
+                  </div>
+                  {notificationEnabled && (
+                    <div className="flex items-center gap-2">
+                      <label className="text-sm text-gray-600">Thời gian:</label>
+                      <input
+                        type="time"
+                        value={notificationTime}
+                        onChange={(e) => setNotificationTime(e.target.value)}
+                        className="px-3 py-1 border rounded"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between mb-6">
+                <button
+                  onClick={() => changeMonth(-1)}
+                  className="px-4 py-2 bg-gray-100 rounded hover:bg-gray-200"
+                >
+                  ←
+                </button>
+                <h2 className="text-lg font-semibold text-gray-700 capitalize">
+                  {monthName}
+                </h2>
+                <button
+                  onClick={() => changeMonth(1)}
+                  className="px-4 py-2 bg-gray-100 rounded hover:bg-gray-200"
+                >
+                  →
+                </button>
+              </div>
+
+              <div className="mb-4 text-center text-sm text-gray-600">
+                Đã hoàn thành: {completedCount}/{days} ngày
+              </div>
+
+              <div className="grid grid-cols-7 gap-2 mb-2">
+                {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map(day => (
+                  <div key={day} className="text-center text-sm font-medium text-gray-600 py-2">
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-2">
+                {emptyDays.map((_, i) => (
+                  <div key={`empty-${i}`} className="aspect-square" />
+                ))}
+                
+                {monthDays.map(day => {
+                  const isToday = isCurrentMonth && day === today.getDate();
+                  const isCompleted = isDayCompleted(day);
+                  
+                  return (
+                    <button
+                      key={day}
+                      onClick={() => toggleDay(day)}
+                      className={`aspect-square rounded flex items-center justify-center text-sm font-medium transition-colors ${
+                        isToday ? 'ring-2 ring-blue-500' : ''
+                      } ${
+                        isCompleted
+                          ? 'bg-green-500 text-white hover:bg-green-600'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {isCompleted ? <CheckIcon /> : day}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-6 text-center text-sm text-gray-500">
+                Nhấn vào ngày để đánh dấu hoàn thành ✓
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<NoFapTracker />, document.getElementById('root'));
+</script>
+```
+
+</body>
+</html>
